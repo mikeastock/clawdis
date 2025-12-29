@@ -119,7 +119,15 @@ run_step "clean build cache" bash -lc "cd '${ROOT_DIR}/apps/macos' && rm -rf .bu
 run_step "swift build" bash -lc "cd '${ROOT_DIR}/apps/macos' && swift build -q --product Clawdis"
 
 # 3) Package app (default to bundling the embedded gateway + CLI).
-run_step "package app" bash -lc "cd '${ROOT_DIR}' && SKIP_TSC=${SKIP_TSC:-1} SKIP_GATEWAY_PACKAGE=${SKIP_GATEWAY_PACKAGE:-0} '${ROOT_DIR}/scripts/package-mac-app.sh'"
+SKIP_TSC_VALUE="${SKIP_TSC:-}"
+if [[ -z "${SKIP_TSC_VALUE}" ]]; then
+  if [[ -f "${ROOT_DIR}/dist/macos/relay.js" ]]; then
+    SKIP_TSC_VALUE=1
+  else
+    SKIP_TSC_VALUE=0
+  fi
+fi
+run_step "package app" bash -lc "cd '${ROOT_DIR}' && SKIP_TSC=${SKIP_TSC_VALUE} SKIP_GATEWAY_PACKAGE=${SKIP_GATEWAY_PACKAGE:-0} ALLOW_ADHOC_SIGNING=${ALLOW_ADHOC_SIGNING:-1} '${ROOT_DIR}/scripts/package-mac-app.sh'"
 
 choose_app_bundle() {
   if [[ -n "${APP_BUNDLE}" && -d "${APP_BUNDLE}" ]]; then

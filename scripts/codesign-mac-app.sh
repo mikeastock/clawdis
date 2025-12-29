@@ -3,6 +3,7 @@ set -euo pipefail
 
 APP_BUNDLE="${1:-dist/Clawdis.app}"
 IDENTITY="${SIGN_IDENTITY:-}"
+ALLOW_ADHOC_SIGNING="${ALLOW_ADHOC_SIGNING:-0}"
 TIMESTAMP_MODE="${CODESIGN_TIMESTAMP:-auto}"
 ENT_TMP_BASE=$(mktemp -t clawdis-entitlements-base)
 ENT_TMP_APP=$(mktemp -t clawdis-entitlements-app)
@@ -57,8 +58,13 @@ select_identity() {
 
 if [ -z "$IDENTITY" ]; then
   if ! IDENTITY="$(select_identity)"; then
-    echo "ERROR: No signing identity found. Set SIGN_IDENTITY to a valid codesigning certificate." >&2
-    exit 1
+    if [[ "$ALLOW_ADHOC_SIGNING" == "1" ]]; then
+      IDENTITY="-"
+      echo "WARN: No signing identity found; using ad-hoc signing."
+    else
+      echo "ERROR: No signing identity found. Set SIGN_IDENTITY to a valid codesigning certificate." >&2
+      exit 1
+    fi
   fi
 fi
 
@@ -85,6 +91,11 @@ esac
 
 options_args=("--options" "runtime")
 timestamp_args=("$timestamp_arg")
+
+if [[ "$IDENTITY" == "-" ]]; then
+  options_args=()
+  timestamp_args=("--timestamp=none")
+fi
 
 cat > "$ENT_TMP_BASE" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -157,12 +168,28 @@ xattr -cr "$APP_BUNDLE" 2>/dev/null || true
 sign_item() {
   local target="$1"
   local entitlements="$2"
-  codesign --force "${options_args[@]}" "${timestamp_args[@]}" --entitlements "$entitlements" --sign "$IDENTITY" "$target"
+  local args=("--force")
+  if [[ "${#options_args[@]}" -gt 0 ]]; then
+    args+=("${options_args[@]}")
+  fi
+  if [[ "${#timestamp_args[@]}" -gt 0 ]]; then
+    args+=("${timestamp_args[@]}")
+  fi
+  args+=(--entitlements "$entitlements" --sign "$IDENTITY" "$target")
+  codesign "${args[@]}"
 }
 
 sign_plain_item() {
   local target="$1"
-  codesign --force "${options_args[@]}" "${timestamp_args[@]}" --sign "$IDENTITY" "$target"
+  local args=("--force")
+  if [[ "${#options_args[@]}" -gt 0 ]]; then
+    args+=("${options_args[@]}")
+  fi
+  if [[ "${#timestamp_args[@]}" -gt 0 ]]; then
+    args+=("${timestamp_args[@]}")
+  fi
+  args+=(--sign "$IDENTITY" "$target")
+  codesign "${args[@]}"
 }
 
 # Sign main binary

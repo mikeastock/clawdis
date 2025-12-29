@@ -134,7 +134,9 @@ if [ -d "$SPARKLE_FRAMEWORK" ]; then
   echo "✨ Embedding Sparkle.framework"
   cp -R "$SPARKLE_FRAMEWORK" "$APP_ROOT/Contents/Frameworks/"
   chmod -R a+rX "$APP_ROOT/Contents/Frameworks/Sparkle.framework"
-  install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_ROOT/Contents/MacOS/Clawdis"
+  # Swift 6.2 binaries can be unpatchable by install_name_tool; rely on @loader_path rpath instead.
+  rm -rf "$APP_ROOT/Contents/MacOS/Sparkle.framework"
+  ln -s "../Frameworks/Sparkle.framework" "$APP_ROOT/Contents/MacOS/Sparkle.framework"
 fi
 
 echo "🖼  Copying app icon"
